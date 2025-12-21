@@ -33,3 +33,21 @@
 .DS_Store
 Thumbs.db
 
+# Private clinical images (shared separately, with their .meta files)
+/Assets/NewImages/
+/Assets/NewImages.meta
+
+
+# Large binaries and build leftovers
+/Assets/*.mp4
+/Assets/*.mp4.meta
+*.apk
+*.app/
+.utmp/
+UserSettings/
+*_BurstDebugInformation_DoNotShip/
+mono_crash.*
+TempAssembly.dll
+
+# Course write-ups (contain figures of the private eye photos)
+/Deliverables/

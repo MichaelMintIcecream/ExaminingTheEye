@@ -25,6 +25,9 @@ TagManager:
   - SamplesInfoPanel
   - QDSUIToggleCheckboxRadio
   - QDSUISection
+  - ImageGroup
+  - SequenceGroup
+  - VideoGroup
   layers:
   - Default
   - TransparentFX

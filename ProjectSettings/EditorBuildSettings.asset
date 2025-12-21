@@ -4,7 +4,10 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Project.unity
+    guid: 0332d5547ffb5401b9667dcb46d1376f
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: 525dc81755fe54e67ad8c67e81788a33, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 289c1b55c9541489481df5cc06664110, type: 3}
