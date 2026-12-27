@@ -12,9 +12,14 @@ public class VideoPlaybackController : MonoBehaviour
     public float maxSpeed = 2.0f;
     public float speedAdjustRate = 1.0f;
 
+    [Header("Tooltips")]
+    public XRControllerTooltips leftTooltips;
+
     private VideoPlayer videoPlayer;
+    private StereoVideoPlayer stereoPlayer;
     private Transform videoGroup;
     private float currentSpeed = 1.0f;
+    private bool isPointingAtVideo;
 
     void Update()
     {
@@ -28,6 +33,8 @@ public class VideoPlaybackController : MonoBehaviour
             {
                 if (videoGroup != group) SetupVideoGroup(group);
 
+                if (!isPointingAtVideo) SetVideoTooltips();
+
                 if (videoPlayer != null)
                 {
                     AdjustSpeed();
@@ -35,6 +42,10 @@ public class VideoPlaybackController : MonoBehaviour
                         TogglePlay();
                 }
             }
+        }
+        else if (isPointingAtVideo)
+        {
+            ClearVideoTooltips();
         }
     }
 
@@ -59,6 +70,7 @@ public class VideoPlaybackController : MonoBehaviour
     {
         videoGroup = group;
         videoPlayer = group.GetComponent<VideoPlayer>() ?? group.GetComponentInChildren<VideoPlayer>();
+        stereoPlayer = group.GetComponent<StereoVideoPlayer>() ?? group.GetComponentInChildren<StereoVideoPlayer>();
 
         if (videoPlayer != null)
         {
@@ -79,8 +91,35 @@ public class VideoPlaybackController : MonoBehaviour
     void TogglePlay()
     {
         if (videoPlayer == null) return;
-        if (videoPlayer.isPlaying) videoPlayer.Pause();
-        else videoPlayer.Play();
+        if (stereoPlayer != null)
+        {
+            if (videoPlayer.isPlaying) stereoPlayer.Pause();
+            else stereoPlayer.Play();
+        }
+        else
+        {
+            if (videoPlayer.isPlaying) videoPlayer.Pause();
+            else videoPlayer.Play();
+        }
+    }
+
+    void SetVideoTooltips()
+    {
+        isPointingAtVideo = true;
+        if (leftTooltips == null) return;
+        leftTooltips.SetText("grip", "Play/Pause");
+        leftTooltips.SetText("thumbstick", "Speed");
+        leftTooltips.SetText("trigger", "");
+        leftTooltips.SetText("primary", "");
+        leftTooltips.SetText("secondary", "");
+        leftTooltips.ShowAll();
+    }
+
+    void ClearVideoTooltips()
+    {
+        isPointingAtVideo = false;
+        if (leftTooltips == null) return;
+        leftTooltips.HideAll();
     }
 
     public bool IsPlaying() => videoPlayer != null && videoPlayer.isPlaying;

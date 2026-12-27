@@ -2,12 +2,13 @@ using UnityEngine;
 
 public class QuadSelector : MonoBehaviour
 {
-    public Transform leftHand;
+    public Transform rightHand;
     public LayerMask interactableLayer;
     public Color highlightColor = Color.yellow;
     public float highlightWidth = 0.02f;
 
     private Transform selectedGroup;
+    private Transform selectedQuad;
     private LineRenderer outline;
     private Material outlineMat;
 
@@ -23,17 +24,32 @@ public class QuadSelector : MonoBehaviour
 
     void Update()
     {
-        if (leftHand == null) return;
-        if (OVRInput.GetDown(OVRInput.Button.Three))
+        if (rightHand == null) return;
+        // Button.One = A button on right controller
+        if (OVRInput.GetDown(OVRInput.Button.One))
         {
             RaycastHit hit;
-            if (TryRaycast(out hit)) SelectGroup(hit.transform.root);
+            if (TryRaycast(out hit))
+            {
+                Transform group = hit.transform.root;
+                // If pointing at the already-selected group, deselect it
+                if (selectedGroup != null && group == selectedGroup)
+                    ClearSelection();
+                else
+                    SelectGroup(group);
+            }
+        }
+
+        // Continuously update highlight to follow quad movement/scaling
+        if (selectedQuad != null && outline != null && outline.enabled)
+        {
+            UpdateHighlight();
         }
     }
 
     bool TryRaycast(out RaycastHit hit)
     {
-        Ray ray = new Ray(leftHand.position, leftHand.forward);
+        Ray ray = new Ray(rightHand.position, rightHand.forward);
         return Physics.Raycast(ray, out hit, Mathf.Infinity, interactableLayer) && hit.transform.root.CompareTag("ImageGroup");
     }
 
@@ -42,7 +58,8 @@ public class QuadSelector : MonoBehaviour
         var obj = new GameObject("SelectionHighlight");
         obj.transform.SetParent(transform);
         outline = obj.AddComponent<LineRenderer>();
-        outline.positionCount = 5;
+        outline.positionCount = 4;
+        outline.loop = true; // Properly close the rectangle
         outline.startWidth = outline.endWidth = highlightWidth;
         outline.useWorldSpace = true;
 
@@ -61,32 +78,36 @@ public class QuadSelector : MonoBehaviour
 
         if (left != null && right != null)
         {
-            ShowHighlight(left);
+            selectedQuad = left;
+            UpdateHighlight();
+            outline.enabled = true;
             if (RecordHandler.Instance != null)
                 RecordHandler.Instance.SetSelectedQuads(group, left, right);
         }
     }
 
-    void ShowHighlight(Transform quad)
+    void UpdateHighlight()
     {
-        if (outline == null) return;
-        var mesh = quad.GetComponent<MeshFilter>();
+        if (outline == null || selectedQuad == null) return;
+        var mesh = selectedQuad.GetComponent<MeshFilter>();
         if (mesh == null || mesh.sharedMesh == null) return;
 
         Bounds b = mesh.sharedMesh.bounds;
-        Vector3 off = new Vector3(0, 0, -0.01f);
-        outline.SetPosition(0, quad.TransformPoint(new Vector3(b.min.x, b.min.y, 0) + off));
-        outline.SetPosition(1, quad.TransformPoint(new Vector3(b.max.x, b.min.y, 0) + off));
-        outline.SetPosition(2, quad.TransformPoint(new Vector3(b.max.x, b.max.y, 0) + off));
-        outline.SetPosition(3, quad.TransformPoint(new Vector3(b.min.x, b.max.y, 0) + off));
-        outline.SetPosition(4, quad.TransformPoint(new Vector3(b.min.x, b.min.y, 0) + off));
-        outline.enabled = true;
+        // Positive Z offset places the outline behind the quad (away from camera)
+        Vector3 off = new Vector3(0, 0, 0.1f);
+        outline.SetPosition(0, selectedQuad.TransformPoint(new Vector3(b.min.x, b.min.y, 0) + off));
+        outline.SetPosition(1, selectedQuad.TransformPoint(new Vector3(b.max.x, b.min.y, 0) + off));
+        outline.SetPosition(2, selectedQuad.TransformPoint(new Vector3(b.max.x, b.max.y, 0) + off));
+        outline.SetPosition(3, selectedQuad.TransformPoint(new Vector3(b.min.x, b.max.y, 0) + off));
     }
 
     public void ClearSelection()
     {
         selectedGroup = null;
+        selectedQuad = null;
         if (outline != null) outline.enabled = false;
+        if (RecordHandler.Instance != null)
+            RecordHandler.Instance.ClearSelection();
     }
 
     public Transform GetSelectedGroup() => selectedGroup;

@@ -71,8 +71,6 @@ public class RecordHandler : MonoBehaviour
         rightMat.mainTexture = right;
         leftMat.mainTextureOffset = rightMat.mainTextureOffset = Vector2.zero;
         leftMat.mainTextureScale = rightMat.mainTextureScale = Vector2.one;
-
-        if (QuadSelector.Instance != null) QuadSelector.Instance.ClearSelection();
     }
 
     void LoadMedicalInfo(string name, string date, string id)

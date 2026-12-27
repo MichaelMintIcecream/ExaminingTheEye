@@ -16,6 +16,8 @@ public class TwoControllerQuadScaler : MonoBehaviour
     private float initialDistance; // Initial distance between controllers
     private Vector3 leftQuadInitialScale; // Initial scale of the LeftEyeQuad
     private Vector3 rightQuadInitialScale; // Initial scale of the RightEyeQuad
+    private BoxCollider groupCollider; // Reference to the ImageGroup's BoxCollider
+    private Vector3 initialColliderSize; // Initial size of the BoxCollider
 
     void Update()
     {
@@ -78,6 +80,11 @@ UnityEngine.Debug.Log("LeftTarget: " + leftTarget.name);
                 initialDistance = Vector3.Distance(leftHand.position, rightHand.position);
                 leftQuadInitialScale = leftQuad.localScale;
                 rightQuadInitialScale = rightQuad.localScale;
+
+                // Get the BoxCollider from the parent ImageGroup
+                groupCollider = leftTarget.root.GetComponent<BoxCollider>();
+                if (groupCollider != null)
+                    initialColliderSize = groupCollider.size;
             }
             else
             {
@@ -101,6 +108,12 @@ UnityEngine.Debug.Log("LeftTarget: " + leftTarget.name);
                 leftQuad.localScale = newLeftQuadScale;
                 rightQuad.localScale = newRightQuadScale;
 
+                // Scale the collider to match the quad size
+                if (groupCollider != null)
+                {
+                    groupCollider.size = new Vector3(newLeftQuadScale.x, newLeftQuadScale.y, groupCollider.size.z);
+                }
+
                 // Provide haptic feedback
                 OVRInput.SetControllerVibration(hapticStrength, hapticStrength, OVRInput.Controller.LTouch);
                 OVRInput.SetControllerVibration(hapticStrength, hapticStrength, OVRInput.Controller.RTouch);
@@ -111,6 +124,7 @@ UnityEngine.Debug.Log("LeftTarget: " + leftTarget.name);
             // Reset if controllers are not targeting the same ImageGroup
             leftQuad = null;
             rightQuad = null;
+            groupCollider = null;
 
             // Stop haptic feedback
             OVRInput.SetControllerVibration(0, 0, OVRInput.Controller.LTouch);

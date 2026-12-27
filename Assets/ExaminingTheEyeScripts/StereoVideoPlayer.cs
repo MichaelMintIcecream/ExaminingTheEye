@@ -28,6 +28,7 @@ public class StereoVideoPlayer : MonoBehaviour
     private RenderTexture videoRenderTexture;
     private Material leftMaterial;
     private Material rightMaterial;
+    private bool intentionallyPaused;
 
     void Start()
     {
@@ -128,8 +129,10 @@ public class StereoVideoPlayer : MonoBehaviour
         rightMaterial.mainTextureScale = new Vector2(0.5f, 1.0f);
         rightMaterial.mainTextureOffset = new Vector2(0.5f, 0.0f);
 
-        // Wait for video to be prepared before playing
+        // Ensure looping and handle end-of-video
         videoPlayer.prepareCompleted += OnVideoPrepared;
+        videoPlayer.loopPointReached += OnLoopPointReached;
+        videoPlayer.errorReceived += OnVideoError;
         videoPlayer.Prepare();
 
         Debug.Log("[StereoVideoPlayer] Side-by-side video initialized, preparing...");
@@ -138,24 +141,55 @@ public class StereoVideoPlayer : MonoBehaviour
     void OnVideoPrepared(VideoPlayer vp)
     {
         Debug.Log("[StereoVideoPlayer] Video prepared, starting playback");
+        vp.isLooping = true;
         if (playOnAwake)
         {
             vp.Play();
         }
     }
 
+    void OnLoopPointReached(VideoPlayer vp)
+    {
+        // Safety: force restart if looping didn't kick in
+        if (loop && !vp.isPlaying)
+        {
+            vp.time = 0;
+            vp.Play();
+        }
+    }
+
+    void OnVideoError(VideoPlayer vp, string message)
+    {
+        Debug.LogError($"[StereoVideoPlayer] Video error: {message}. Attempting restart.");
+        vp.Stop();
+        vp.Prepare();
+    }
+
+    void Update()
+    {
+        // Guard against video silently stopping (but respect intentional pauses)
+        if (loop && !intentionallyPaused && videoPlayer != null && videoPlayer.isPrepared && !videoPlayer.isPlaying)
+        {
+            videoPlayer.time = 0;
+            videoPlayer.Play();
+        }
+    }
+
     public void Play()
     {
+        intentionallyPaused = false;
         if (videoPlayer != null) videoPlayer.Play();
     }
 
     public void Pause()
     {
+        intentionallyPaused = true;
         if (videoPlayer != null) videoPlayer.Pause();
     }
 
     public void Stop()
     {
+        intentionallyPaused = true;
         if (videoPlayer != null) videoPlayer.Stop();
     }
 

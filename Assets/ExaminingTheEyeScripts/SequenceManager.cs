@@ -5,7 +5,7 @@ using TMPro;
 public class SequenceManager : MonoBehaviour
 {
     [Header("Controller")]
-    public Transform rightHand;
+    public Transform leftHand;
     public LayerMask interactableLayer;
 
     [Header("Playback")]
@@ -19,10 +19,14 @@ public class SequenceManager : MonoBehaviour
     public Color playingColor = Color.green;
     public Color defaultColor = Color.white;
 
+    [Header("Tooltips")]
+    public XRControllerTooltips leftTooltips;
+
     private List<SequenceEntry> sequence = new List<SequenceEntry>();
     private int currentIndex;
     private float timer, currentInterval, gripHoldTime;
     private bool isPlaying, gripWasHeld;
+    private bool isPointingAtSequence;
     private Transform seqGroup, seqLeft, seqRight;
 
     public static SequenceManager Instance { get; private set; }
@@ -63,38 +67,51 @@ public class SequenceManager : MonoBehaviour
 
     void HandleControls()
     {
-        if (rightHand == null) return;
+        if (leftHand == null) return;
         RaycastHit hit;
-        if (!TryRaycast(out hit)) return;
-
-        if (OVRInput.GetDown(OVRInput.Button.Two)) GoNext(true);
-        if (OVRInput.GetDown(OVRInput.Button.One)) GoPrev();
-
-        bool gripHeld = OVRInput.Get(OVRInput.Button.SecondaryHandTrigger);
-
-        if (gripHeld)
+        if (!TryRaycast(out hit))
         {
-            gripHoldTime += Time.deltaTime;
-            if (gripHoldTime >= gripHoldThreshold)
-            {
-                gripWasHeld = true;
-                float y = OVRInput.Get(OVRInput.Axis2D.SecondaryThumbstick).y;
-                if (Mathf.Abs(y) > 0.1f)
-                    currentInterval = Mathf.Clamp(currentInterval - y * intervalSpeed * Time.deltaTime, minInterval, maxInterval);
-            }
+            if (isPointingAtSequence) ClearSequenceTooltips();
+            return;
         }
-        else
-        {
-            if (gripHoldTime > 0f && gripHoldTime < gripHoldThreshold && !gripWasHeld)
-                TogglePlayback();
-            gripHoldTime = 0f;
-            gripWasHeld = false;
-        }
+
+        if (!isPointingAtSequence) SetSequenceTooltips();
+
+        if (OVRInput.GetDown(OVRInput.Button.Four)) GoNext(true);   // Y button
+        if (OVRInput.GetDown(OVRInput.Button.Three)) GoPrev();      // X button
+
+        // Thumbstick Y adjusts playback interval directly
+        float y = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick).y;
+        if (Mathf.Abs(y) > 0.1f)
+            currentInterval = Mathf.Clamp(currentInterval - y * intervalSpeed * Time.deltaTime, minInterval, maxInterval);
+
+        // Grip tap toggles playback
+        if (OVRInput.GetDown(OVRInput.Button.PrimaryHandTrigger))
+            TogglePlayback();
+    }
+
+    void SetSequenceTooltips()
+    {
+        isPointingAtSequence = true;
+        if (leftTooltips == null) return;
+        leftTooltips.SetText("grip", "Play/Pause");
+        leftTooltips.SetText("thumbstick", "Interval");
+        leftTooltips.SetText("primary", "Previous");
+        leftTooltips.SetText("secondary", "Next");
+        leftTooltips.SetText("trigger", "");
+        leftTooltips.ShowAll();
+    }
+
+    void ClearSequenceTooltips()
+    {
+        isPointingAtSequence = false;
+        if (leftTooltips == null) return;
+        leftTooltips.HideAll();
     }
 
     bool TryRaycast(out RaycastHit hit)
     {
-        Ray ray = new Ray(rightHand.position, rightHand.forward);
+        Ray ray = new Ray(leftHand.position, leftHand.forward);
         return Physics.Raycast(ray, out hit, Mathf.Infinity, interactableLayer) && hit.transform.root.CompareTag("SequenceGroup");
     }
 

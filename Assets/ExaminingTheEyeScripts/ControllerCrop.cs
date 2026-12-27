@@ -8,11 +8,15 @@ public class ControllerCrop : MonoBehaviour
     public float outlineWidth = 0.01f;
     public float outlineOffset = 0.01f;
     public float minCropSize = 0.1f;
+    public float holdThreshold = 0.4f;
 
     private Vector3 startPosition, curPosition;
     private Transform leftQuad, rightQuad, hitQuad, currentImageGroup;
     private bool isCropping;
     private LineRenderer cropOutline;
+    private float buttonHoldTime;
+    private bool buttonHeld;
+    private bool cropActivated;
 
     void Start()
     {
@@ -37,26 +41,50 @@ public class ControllerCrop : MonoBehaviour
     {
         if (rightHand == null) return;
 
-        RaycastHit hit;
-        if (TryRaycastImageGroup(out hit))
+        // Track B button hold time
+        if (OVRInput.GetDown(OVRInput.Button.Two))
         {
-            if (OVRInput.GetDown(OVRInput.Button.SecondaryHandTrigger))
-                StartCropping(hit.transform.root, hit);
-            else if (OVRInput.Get(OVRInput.Button.SecondaryHandTrigger) && isCropping)
+            buttonHeld = true;
+            buttonHoldTime = 0f;
+            cropActivated = false;
+        }
+
+        if (buttonHeld && OVRInput.Get(OVRInput.Button.Two))
+        {
+            buttonHoldTime += Time.deltaTime;
+
+            // Long hold: activate crop
+            if (!cropActivated && buttonHoldTime >= holdThreshold)
             {
-                curPosition = hit.point;
-                UpdateCropOutline();
+                cropActivated = true;
+                RaycastHit hit;
+                if (TryRaycastImageGroup(out hit))
+                    StartCropping(hit.transform.root, hit);
+            }
+            else if (cropActivated && isCropping)
+            {
+                RaycastHit hit;
+                if (TryRaycastImageGroup(out hit))
+                {
+                    curPosition = hit.point;
+                    UpdateCropOutline();
+                }
             }
         }
 
-        if (OVRInput.GetUp(OVRInput.Button.SecondaryHandTrigger) && isCropping)
-            EndCropping();
-
-        if (OVRInput.GetDown(OVRInput.Button.Two))
+        if (OVRInput.GetUp(OVRInput.Button.Two))
         {
-            RaycastHit resetHit;
-            if (TryRaycastImageGroup(out resetHit))
-                ResetCrop(resetHit.transform.root);
+            if (cropActivated && isCropping)
+                EndCropping();
+            else if (!cropActivated)
+            {
+                // Short tap: reset crop
+                RaycastHit resetHit;
+                if (TryRaycastImageGroup(out resetHit))
+                    ResetCrop(resetHit.transform.root);
+            }
+            buttonHeld = false;
+            cropActivated = false;
         }
     }
 
@@ -94,11 +122,25 @@ public class ControllerCrop : MonoBehaviour
 
         Material leftMat = leftQuad.GetComponent<Renderer>().material;
         Material rightMat = rightQuad.GetComponent<Renderer>().material;
-        Vector2 offset = new Vector2(minX, minY);
-        Vector2 scale = new Vector2(maxX - minX, maxY - minY);
 
-        leftMat.mainTextureOffset = rightMat.mainTextureOffset = offset;
-        leftMat.mainTextureScale = rightMat.mainTextureScale = scale;
+        // Get the current crop state (offset and scale)
+        Vector2 currentOffset = leftMat.mainTextureOffset;
+        Vector2 currentScale = leftMat.mainTextureScale;
+
+        // Map the new crop region (in quad 0-1 space) to the current texture space
+        // newOffset = currentOffset + minUV * currentScale
+        // newScale = (maxUV - minUV) * currentScale
+        Vector2 newOffset = new Vector2(
+            currentOffset.x + minX * currentScale.x,
+            currentOffset.y + minY * currentScale.y
+        );
+        Vector2 newScale = new Vector2(
+            (maxX - minX) * currentScale.x,
+            (maxY - minY) * currentScale.y
+        );
+
+        leftMat.mainTextureOffset = rightMat.mainTextureOffset = newOffset;
+        leftMat.mainTextureScale = rightMat.mainTextureScale = newScale;
     }
 
     float CalculateSquare(out float minX, out float maxX, out float minY, out float maxY)
